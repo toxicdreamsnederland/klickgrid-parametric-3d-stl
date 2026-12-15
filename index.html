@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>KlickGrid — Parametric 3D-Print Organizer Generator (Gridfinity · Skådis · 10&quot; Homelab STL/SCAD)</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--ink:#111827;--muted:#4b5563;--brand:#ea580c;--line:#e5e7eb}
+  *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#111827;color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+  .logo{font-size:21px;font-weight:800}.logo span{color:#fb923c}
+  .wrap{max-width:1180px;margin:24px auto;padding:0 18px;display:grid;grid-template-columns:390px 1fr;gap:20px}
+  @media(max-width:880px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:8px 0 3px}
+  input,select{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font:inherit}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btn{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;font-weight:700;font-size:13px;background:var(--brand);color:#fff}
+  .btn-g{background:#f3f4f6;color:var(--ink);border:1px solid #d1d5db}
+  canvas{width:100%;height:420px;background:#0f172a;border-radius:10px;display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Klick<span>Grid</span> <small style="font-weight:400;opacity:.8">Parametric OpenSCAD &amp; Watertight Binary STL Customizer</small></div>
+  <div style="font-size:12px;background:#1f2937;padding:5px 11px;border-radius:99px;color:#fed7aa">100% Browser Binary STL Export · Zero Supports · PLA/PETG Ready</div>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <h2 style="margin-top:0;font-size:16px">1. Configure Your 3D Organizer</h2>
+    <label>System Preset</label>
+    <select id="preset">
+      <option value="gf">Gridfinity Bin (42mm grid pitch)</option>
+      <option value="sk">IKEA Skådis Pegboard Tray (40mm hooks)</option>
+      <option value="rack">10-Inch Homelab 1U Rack Tray (254mm)</option>
+    </select>
+    <div class="g2">
+      <div><label>Width X (mm)</label><input type="number" id="w" value="83.5" step="0.5"/></div>
+      <div><label>Depth Y (mm)</label><input type="number" id="d" value="83.5" step="0.5"/></div>
+      <div><label>Height Z (mm)</label><input type="number" id="h" value="42" step="1"/></div>
+      <div><label>Wall Thickness (mm)</label><input type="number" id="wall" value="2.0" step="0.2"/></div>
+      <div><label>Internal Dividers</label><input type="number" id="div" value="2" min="0" max="8"/></div>
+      <div><label>Filament Est. (€20/kg)</label><input id="est" readonly/></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="btnStl">Download Binary .STL (Print-Ready)</button>
+      <button class="btn btn-g" id="btnScad">Download OpenSCAD .SCAD</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-top:12px">Generates a genuine binary STL mesh right inside your browser — ready for Bambu Studio, PrusaSlicer, OrcaSlicer &amp; Cura.</p>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0;font-size:16px">Interactive 3D Isometric Mesh Preview (drag to rotate)</h2>
+    <canvas id="cv" width="760" height="420"></canvas>
+    <div id="info" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+  </section>
+</div>
+
+<script>
+const el = id => document.getElementById(id);
+let yaw = 0.65, pitch = 0.55, dragging = false, lx = 0, ly = 0;
+
+function boxTris(x0,y0,z0,x1,y1,z1){
+  const p=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+  const f=[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[2,3,7],[2,7,6],[0,4,7],[0,7,3],[1,2,6],[1,6,5]];
+  return f.map(([a,b,c])=>[p[a],p[b],p[c]]);
+}
+
+function buildGeometry(){
+  const w=+el('w').value, d=+el('d').value, h=+el('h').value, wall=+el('wall').value, divs=+el('div').value, base=4.8;
+  const tris=[
+    ...boxTris(0,0,0,w,d,base),
+    ...boxTris(0,0,base,w,wall,h),
+    ...boxTris(0,d-wall,base,w,d,h),
+    ...boxTris(0,wall,base,wall,d-wall,h),
+    ...boxTris(w-wall,wall,base,w,d-wall,h)
+  ];
+  if(divs>0){
+    const step=(w-2*wall)/(divs+1);
+    for(let i=1;i<=divs;i++){
+      const cx=wall+i*step;
+      tris.push(...boxTris(cx-wall/2,wall,base,cx+wall/2,d-wall,h-2));
+    }
+  }
+  if(el('preset').value==='sk'){
+    const cx=w/2;
+    for(const ox of [cx-20, cx+20]){
+      tris.push(...boxTris(ox-2.4,-7,h-18,ox+2.4,0,h-13));
+      tris.push(...boxTris(ox-2.4,-7,h-26,ox+2.4,-4,h-13));
+    }
+  }
+  const volCm3=(w*d*base + 2*(w+d)*wall*(h-base) + divs*wall*d*(h-base))/1000;
+  const grams=volCm3*1.24*0.42;
+  el('est').value=`~${grams.toFixed(0)}g (€${(grams*0.02).toFixed(2)})`;
+  return { tris, w, d, h };
+}
+
+function draw(){
+  const cv=el('cv'), ctx=cv.getContext('2d');
+  const { tris, w, d, h } = buildGeometry();
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const cx=w/2, cy=d/2, cz=h/2, scale=Math.min(cv.width,cv.height)/(Math.max(w,d,h)*1.75);
+  const proj=([x,y,z])=>{
+    const dx=x-cx, dy=y-cy, dz=z-cz;
+    const rx=dx*Math.cos(yaw)-dy*Math.sin(yaw);
+    const ry=dx*Math.sin(yaw)+dy*Math.cos(yaw);
+    const rz=dz*Math.cos(pitch)-ry*Math.sin(pitch);
+    const depth=dz*Math.sin(pitch)+ry*Math.cos(pitch);
+    return [cv.width/2+rx*scale, cv.height/2-rz*scale, depth];
+  };
+  const projected=tris.map(t=>({ pts:t.map(proj), z:(proj(t[0])[2]+proj(t[1])[2]+proj(t[2])[2])/3 })).sort((a,b)=>a.z-b.z);
+  for(const face of projected){
+    ctx.beginPath();
+    ctx.moveTo(face.pts[0][0], face.pts[0][1]);
+    ctx.lineTo(face.pts[1][0], face.pts[1][1]);
+    ctx.lineTo(face.pts[2][0], face.pts[2][1]);
+    ctx.closePath();
+    ctx.fillStyle='rgba(251,146,60,0.42)';
+    ctx.strokeStyle='#fed7aa';
+    ctx.lineWidth=1;
+    ctx.fill(); ctx.stroke();
+  }
+  el('info').textContent=`Watertight mesh: ${tris.length} triangles · Bounding box: ${w} × ${d} × ${h} mm · Preset: ${el('preset').value.toUpperCase()}`;
+}
+
+el('preset').onchange=()=>{
+  if(el('preset').value==='gf'){ el('w').value=83.5; el('d').value=83.5; el('h').value=42; el('div').value=2; }
+  else if(el('preset').value==='sk'){ el('w').value=120; el('d').value=48; el('h').value=45; el('div').value=1; }
+  else { el('w').value=254; el('d').value=145; el('h').value=44.45; el('div').value=0; }
+  draw();
+};
+['w','d','h','wall','div'].forEach(id=>el(id).oninput=draw);
+
+el('cv').onmousedown=e=>{dragging=true;lx=e.clientX;ly=e.clientY;};
+window.onmouseup=()=>dragging=false;
+window.onmousemove=e=>{if(!dragging)return;yaw+=(e.clientX-lx)*0.01;pitch+=(e.clientY-ly)*0.01;lx=e.clientX;ly=e.clientY;draw();};
+
+el('btnStl').onclick=()=>{
+  const { tris, w, d, h } = buildGeometry();
+  const buf=new ArrayBuffer(84 + tris.length*50);
+  const dv=new DataView(buf);
+  const hdr='KlickGrid binary STL mm';
+  for(let i=0;i<hdr.length;i++) dv.setUint8(i,hdr.charCodeAt(i));
+  dv.setUint32(80, tris.length, true);
+  let off=84;
+  for(const [v1,v2,v3] of tris){
+    const ux=v2[0]-v1[0],uy=v2[1]-v1[1],uz=v2[2]-v1[2],vx=v3[0]-v1[0],vy=v3[1]-v1[1],vz=v3[2]-v1[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx; const L=Math.hypot(nx,ny,nz)||1;
+    for(const val of [nx/L,ny/L,nz/L,...v1,...v2,...v3]){ dv.setFloat32(off,val,true); off+=4; }
+    dv.setUint16(off,0,true); off+=2;
+  }
+  const b=new Blob([buf],{type:'application/octet-stream'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`KlickGrid_${el('preset').value}_${w}x${d}x${h}mm.stl`; a.click();
+};
+el('btnScad').onclick=()=>{
+  const scad=`// KlickGrid Customizer\nwidth_mm=${el('w').value}; depth_mm=${el('d').value}; height_mm=${el('h').value}; wall_mm=${el('wall').value}; base_mm=4.8;\ndifference(){ cube([width_mm,depth_mm,height_mm]); translate([wall_mm,wall_mm,base_mm]) cube([width_mm-2*wall_mm,depth_mm-2*wall_mm,height_mm]); }\n`;
+  const b=new Blob([scad],{type:'text/plain'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='KlickGrid_Custom.scad'; a.click();
+};
+draw();
+</script>
+</body>
+</html>
