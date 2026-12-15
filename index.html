@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>KlickGrid — Parametric 3D-Print Organizer Generator (Gridfinity · Skådis · 10&quot; Homelab STL/SCAD)</title>
+<title>Steckvorm — Parametric 3D-Print Organizer Generator (Gridfinity · Skådis · 10&quot; Homelab STL/SCAD)</title>
 <style>
   :root{--bg:#f4f5f7;--card:#fff;--ink:#111827;--muted:#4b5563;--brand:#ea580c;--line:#e5e7eb}
   *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
@@ -140,7 +140,7 @@ el('btnStl').onclick=()=>{
   const { tris, w, d, h } = buildGeometry();
   const buf=new ArrayBuffer(84 + tris.length*50);
   const dv=new DataView(buf);
-  const hdr='KlickGrid binary STL mm';
+  const hdr='Steckvorm binary STL mm';
   for(let i=0;i<hdr.length;i++) dv.setUint8(i,hdr.charCodeAt(i));
   dv.setUint32(80, tris.length, true);
   let off=84;
@@ -151,12 +151,12 @@ el('btnStl').onclick=()=>{
     dv.setUint16(off,0,true); off+=2;
   }
   const b=new Blob([buf],{type:'application/octet-stream'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`KlickGrid_${el('preset').value}_${w}x${d}x${h}mm.stl`; a.click();
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`Steckvorm_${el('preset').value}_${w}x${d}x${h}mm.stl`; a.click();
 };
 el('btnScad').onclick=()=>{
-  const scad=`// KlickGrid Customizer\nwidth_mm=${el('w').value}; depth_mm=${el('d').value}; height_mm=${el('h').value}; wall_mm=${el('wall').value}; base_mm=4.8;\ndifference(){ cube([width_mm,depth_mm,height_mm]); translate([wall_mm,wall_mm,base_mm]) cube([width_mm-2*wall_mm,depth_mm-2*wall_mm,height_mm]); }\n`;
+  const scad=`// Steckvorm Customizer\nwidth_mm=${el('w').value}; depth_mm=${el('d').value}; height_mm=${el('h').value}; wall_mm=${el('wall').value}; base_mm=4.8;\ndifference(){ cube([width_mm,depth_mm,height_mm]); translate([wall_mm,wall_mm,base_mm]) cube([width_mm-2*wall_mm,depth_mm-2*wall_mm,height_mm]); }\n`;
   const b=new Blob([scad],{type:'text/plain'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='KlickGrid_Custom.scad'; a.click();
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='Steckvorm_Custom.scad'; a.click();
 };
 draw();
 </script>
